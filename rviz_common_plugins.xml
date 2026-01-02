@@ -1,0 +1,7 @@
+<library path="webrtc_rviz_panel">
+  <class type="webrtc_rviz_panel::WebRTCRvizPanel"
+         base_class_type="rviz_common::Panel">
+    <description>WebRTC stream viewer panel</description>
+  </class>
+</library>
+
