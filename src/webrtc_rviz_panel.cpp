@@ -5,7 +5,11 @@
 #include <QLabel>
 #include <QPushButton>
 #include <QLineEdit>
+#include <QDesktopServices>
+#include <QUrl>
+#ifdef USE_WEBENGINE
 #include <QWebEngineView>
+#endif
 
 #include <pluginlib/class_list_macros.hpp>
 
@@ -37,21 +41,40 @@ WebRTCRvizPanel::WebRTCRvizPanel(QWidget* parent)
   status_label_ = new QLabel("상태: 준비됨");
   status_label_->setStyleSheet("QLabel { background-color: #E3F2FD; padding: 5px; }");
   
-  // 웹뷰
+  // 외부 브라우저 열기 버튼
+  open_browser_button_ = new QPushButton("브라우저에서 열기");
+  
+#ifdef USE_WEBENGINE
+  // 웹뷰 (QtWebEngine이 있는 경우)
   web_view_ = new QWebEngineView();
   web_view_->setMinimumHeight(400);
-  
-  // 레이아웃 구성
   main_layout_->addLayout(url_layout);
   main_layout_->addWidget(status_label_);
+  main_layout_->addWidget(open_browser_button_);
   main_layout_->addWidget(web_view_, 1);  // 스트레치 팩터 1
+  connect(web_view_, &QWebEngineView::loadFinished, this, &WebRTCRvizPanel::onLoadFinished);
+#else
+  // 정보 레이블 (QtWebEngine이 없는 경우)
+  info_label_ = new QLabel(
+    "WebRTC 스트림을 보려면 '브라우저에서 열기' 버튼을 클릭하세요.\n\n"
+    "QtWebEngine이 설치되어 있지 않아 내장 웹뷰를 사용할 수 없습니다.\n"
+    "외부 브라우저에서 스트림을 확인할 수 있습니다."
+  );
+  info_label_->setWordWrap(true);
+  info_label_->setStyleSheet("QLabel { background-color: #FFF3E0; padding: 10px; border: 1px solid #FFB74D; }");
+  info_label_->setMinimumHeight(200);
+  main_layout_->addLayout(url_layout);
+  main_layout_->addWidget(status_label_);
+  main_layout_->addWidget(open_browser_button_);
+  main_layout_->addWidget(info_label_, 1);
+#endif
   
   // 시그널 연결
   connect(connect_button_, &QPushButton::clicked, this, &WebRTCRvizPanel::onConnectClicked);
+  connect(open_browser_button_, &QPushButton::clicked, this, &WebRTCRvizPanel::onOpenBrowserClicked);
   connect(use_topic_button_, &QPushButton::toggled, this, &WebRTCRvizPanel::subscribeToServerUrl);
   connect(url_edit_, &QLineEdit::returnPressed, this, &WebRTCRvizPanel::onConnectClicked);
   connect(&timer_, &QTimer::timeout, this, &WebRTCRvizPanel::onTimerTick);
-  connect(web_view_, &QWebEngineView::loadFinished, this, &WebRTCRvizPanel::onLoadFinished);
   
   current_url_ = url_edit_->text();
   
@@ -108,6 +131,18 @@ void WebRTCRvizPanel::onConnectClicked()
   updateWebView();
 }
 
+void WebRTCRvizPanel::onOpenBrowserClicked()
+{
+  QString url = url_edit_->text();
+  if (url.isEmpty()) {
+    url = current_url_;
+  }
+  if (!url.isEmpty()) {
+    QDesktopServices::openUrl(QUrl(url));
+    status_label_->setText(QString("상태: 브라우저에서 열림 - %1").arg(url));
+  }
+}
+
 void WebRTCRvizPanel::onServerUrlReceived(const std_msgs::msg::String::SharedPtr msg)
 {
   if (use_topic_) {
@@ -124,11 +159,16 @@ void WebRTCRvizPanel::onServerUrlReceived(const std_msgs::msg::String::SharedPtr
 void WebRTCRvizPanel::updateWebView()
 {
   if (!current_url_.isEmpty()) {
+#ifdef USE_WEBENGINE
     web_view_->load(QUrl(current_url_));
     status_label_->setText(QString("상태: 연결 중... %1").arg(current_url_));
+#else
+    status_label_->setText(QString("상태: URL 설정됨 - %1 (브라우저에서 열기 버튼 클릭)").arg(current_url_));
+#endif
   }
 }
 
+#ifdef USE_WEBENGINE
 void WebRTCRvizPanel::onLoadFinished(bool success)
 {
   if (success) {
@@ -137,6 +177,7 @@ void WebRTCRvizPanel::onLoadFinished(bool success)
     status_label_->setText(QString("상태: 연결 실패 - %1").arg(current_url_));
   }
 }
+#endif
 
 void WebRTCRvizPanel::subscribeToServerUrl()
 {

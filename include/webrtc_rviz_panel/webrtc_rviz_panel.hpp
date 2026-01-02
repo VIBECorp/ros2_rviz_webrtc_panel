@@ -6,8 +6,12 @@
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QLabel>
-#include <QWebEngineView>
 #include <QTimer>
+#include <QDesktopServices>
+#include <QUrl>
+#ifdef USE_WEBENGINE
+#include <QWebEngineView>
+#endif
 #include <rviz_common/panel.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <std_msgs/msg/string.hpp>
@@ -29,9 +33,12 @@ public:
 private Q_SLOTS:
   void onUrlChanged();
   void onConnectClicked();
+  void onOpenBrowserClicked();
   void onServerUrlReceived(const std_msgs::msg::String::SharedPtr msg);
   void onTimerTick();
+#ifdef USE_WEBENGINE
   void onLoadFinished(bool success);
+#endif
 
 private:
   void updateWebView();
@@ -41,8 +48,13 @@ private:
   QLineEdit* url_edit_{};
   QPushButton* connect_button_{};
   QPushButton* use_topic_button_{};
+  QPushButton* open_browser_button_{};
   QLabel* status_label_{};
+#ifdef USE_WEBENGINE
   QWebEngineView* web_view_{};
+#else
+  QLabel* info_label_{};
+#endif
   QVBoxLayout* main_layout_{};
   QTimer timer_;
   

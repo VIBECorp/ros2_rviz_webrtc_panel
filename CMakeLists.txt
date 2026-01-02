@@ -7,7 +7,16 @@ find_package(rclcpp REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(rviz_common REQUIRED)
 find_package(pluginlib REQUIRED)
-find_package(Qt5 REQUIRED COMPONENTS Widgets WebEngineWidgets)
+find_package(Qt5 REQUIRED COMPONENTS Widgets)
+
+# QtWebEngineWidgets는 선택적 - 있으면 사용, 없으면 외부 브라우저 사용
+find_package(Qt5 QUIET COMPONENTS WebEngineWidgets)
+set(USE_WEBENGINE ${Qt5WebEngineWidgets_FOUND})
+if(USE_WEBENGINE)
+  message(STATUS "Qt5WebEngineWidgets found - using embedded web view")
+else()
+  message(STATUS "Qt5WebEngineWidgets not found - using external browser")
+endif()
 
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTOUIC OFF)
@@ -33,8 +42,12 @@ ament_target_dependencies(${PROJECT_NAME}
 
 target_link_libraries(${PROJECT_NAME}
   Qt5::Widgets
-  Qt5::WebEngineWidgets
 )
+
+if(USE_WEBENGINE)
+  target_link_libraries(${PROJECT_NAME} Qt5::WebEngineWidgets)
+  target_compile_definitions(${PROJECT_NAME} PRIVATE USE_WEBENGINE)
+endif()
 
 install(TARGETS ${PROJECT_NAME}
   EXPORT export_${PROJECT_NAME}

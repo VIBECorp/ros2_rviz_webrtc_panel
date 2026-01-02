@@ -13,7 +13,7 @@
   <depend>rviz_common</depend>
   <depend>pluginlib</depend>
   <depend>qtbase5-dev</depend>
-  <depend>qtwebengine5-dev</depend>
+  <!-- qtwebengine5-dev는 선택적 - 있으면 내장 웹뷰 사용, 없으면 외부 브라우저 사용 -->
 
   <export>
     <build_type>ament_cmake</build_type>
