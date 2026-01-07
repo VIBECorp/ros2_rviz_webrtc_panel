@@ -8,12 +8,41 @@
 #include <QDesktopServices>
 #include <QUrl>
 #ifdef USE_WEBENGINE
-#include <QWebEngineView>
+#include <QtWebEngineWidgets/QWebEngineView>
+#include <QLibraryInfo>
+#include <QFileInfo>
+#include <QCoreApplication>
 #endif
 
 #include <pluginlib/class_list_macros.hpp>
 
 namespace webrtc_rviz_panel {
+
+#ifdef USE_WEBENGINE
+namespace {
+
+// 일부 환경(컨테이너/커스텀 Qt 설치)에서는 QtWebEngineProcess 경로를 못 찾아
+// “qtwebengine을 찾을 수 없음”과 유사한 오류가 날 수 있습니다.
+// 가능하면 Qt 설치 경로에서 자동으로 보정합니다.
+void ensureQtWebEngineProcessPath()
+{
+  if (qEnvironmentVariableIsSet("QTWEBENGINEPROCESS_PATH")) {
+    return;
+  }
+
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+  const QString libexec = QLibraryInfo::path(QLibraryInfo::LibraryExecutablesPath);
+#else
+  const QString libexec = QLibraryInfo::location(QLibraryInfo::LibraryExecutablesPath);
+#endif
+  const QString candidate = libexec + "/QtWebEngineProcess";
+  if (QFileInfo::exists(candidate)) {
+    qputenv("QTWEBENGINEPROCESS_PATH", candidate.toLocal8Bit());
+  }
+}
+
+}  // namespace
+#endif
 
 WebRTCRvizPanel::WebRTCRvizPanel(QWidget* parent)
   : rviz_common::Panel(parent)
@@ -46,6 +75,7 @@ WebRTCRvizPanel::WebRTCRvizPanel(QWidget* parent)
   
 #ifdef USE_WEBENGINE
   // 웹뷰 (QtWebEngine이 있는 경우)
+  ensureQtWebEngineProcessPath();
   web_view_ = new QWebEngineView();
   web_view_->setMinimumHeight(400);
   main_layout_->addLayout(url_layout);
@@ -184,6 +214,13 @@ void WebRTCRvizPanel::subscribeToServerUrl()
   use_topic_ = use_topic_button_->isChecked();
   
   if (use_topic_) {
+    if (!node_) {
+      // RViz의 onInitialize()가 아직 호출되기 전(아주 드문 경우) 클릭되면 크래시가 날 수 있어 방어합니다.
+      status_label_->setText("상태: 초기화 중... 잠시 후 다시 시도하세요");
+      use_topic_button_->setChecked(false);
+      use_topic_ = false;
+      return;
+    }
     // Topic 구독 시작
     if (!server_url_sub_) {
       server_url_sub_ = node_->create_subscription<std_msgs::msg::String>(

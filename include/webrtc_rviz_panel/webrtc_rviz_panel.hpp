@@ -10,7 +10,7 @@
 #include <QDesktopServices>
 #include <QUrl>
 #ifdef USE_WEBENGINE
-#include <QWebEngineView>
+#include <QtWebEngineWidgets/QWebEngineView>
 #endif
 #include <rviz_common/panel.hpp>
 #include <rclcpp/rclcpp.hpp>
